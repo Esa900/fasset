@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'esakhan5477@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'trc20Address', 'couponValueUsd', 'salePriceUsd',
+          'productTitle', 'estimatedDeliveryText', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'trc20Address', 'couponValueUsd', 'salePriceUsd',
+          'productTitle', 'estimatedDeliveryText', 'updatedAt', 'updatedBy'
+        ])
+        && data.trc20Address is string && data.trc20Address.size() >= 34 && data.trc20Address.size() <= 42
+        && data.trc20Address.matches('^T[1-9A-HJ-NP-Za-km-z]{33}$')
+        && data.couponValueUsd is number && data.couponValueUsd > 0 && data.couponValueUsd <= 1000
+        && data.salePriceUsd is number && data.salePriceUsd > 0 && data.salePriceUsd <= 1000
+        && data.productTitle is string && data.productTitle.size() >= 3 && data.productTitle.size() <= 140
+        && data.estimatedDeliveryText is string && data.estimatedDeliveryText.size() >= 2 && data.estimatedDeliveryText.size() <= 120
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'buyerUid', 'buyerEmail', 'buyerName', 'senderWallet',
+          'txId', 'quantity', 'expectedAmountUsdt', 'couponValueUsd',
+          'status', 'deliveredCodes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'buyerUid', 'buyerEmail', 'buyerName', 'senderWallet',
+          'txId', 'quantity', 'expectedAmountUsdt', 'couponValueUsd',
+          'note', 'status', 'deliveredCodes', 'rejectionReason',
+          'createdAt', 'updatedAt'
+        ])
+        && data.buyerUid is string && isValidId(data.buyerUid)
+        && data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 160
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 120
+        && data.senderWallet is string && data.senderWallet.size() >= 4 && data.senderWallet.size() <= 100
+        && data.txId is string && data.txId.size() >= 8 && data.txId.size() <= 128 && data.txId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 10
+        && data.expectedAmountUsdt is number && data.expectedAmountUsdt > 0 && data.expectedAmountUsdt <= 1000
+        && data.couponValueUsd is number && data.couponValueUsd > 0 && data.couponValueUsd <= 1000
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.status in ['pending', 'delivered', 'rejected']
+        && data.deliveredCodes is list && data.deliveredCodes.size() <= 10
+        && (data.deliveredCodes.size() == 0 || data.deliveredCodes[0] is string)
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'recipientUid', 'orderId', 'type', 'title',
+          'message', 'couponCodes', 'isRead', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recipientUid', 'orderId', 'type', 'title',
+          'message', 'couponCodes', 'isRead', 'createdAt'
+        ])
+        && data.recipientUid is string && isValidId(data.recipientUid)
+        && data.orderId is string && isValidId(data.orderId)
+        && data.type in ['order_submitted', 'coupon_delivered', 'order_rejected']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 500
+        && data.couponCodes is list && data.couponCodes.size() <= 10
+        && (data.couponCodes.size() == 0 || data.couponCodes[0] is string)
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll(['code', 'valueUsd', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'valueUsd', 'status', 'assignedOrderId', 'assignedToUid', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 64 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.valueUsd is number && data.valueUsd > 0 && data.valueUsd <= 1000
+        && data.status in ['available', 'assigned']
+        && (!('assignedOrderId' in data) || (data.assignedOrderId is string && data.assignedOrderId.size() <= 128))
+        && (!('assignedToUid' in data) || (data.assignedToUid is string && data.assignedToUid.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+    match /store_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming());
+      allow update: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (isAdmin() || existing().buyerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().buyerUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().deliveredCodes.size() == 0
+        && !('rejectionReason' in incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && (existing().status == 'pending' || isAdmin())
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveredCodes', 'rejectionReason', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (isAdmin() || existing().recipientUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().recipientUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().recipientUid == request.auth.uid
+            && incoming().type == 'order_submitted'
+            && incoming().couponCodes.size() == 0
+            && incoming().isRead == false
+            && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
+            && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.buyerUid == request.auth.uid
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().recipientUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(notificationId) && (isAdmin() || existing().recipientUid == request.auth.uid);
+    }
+
+    match /coupons/{couponId} {
+      allow get: if isAdmin() && isValidId(couponId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(couponId) && isValidCoupon(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(couponId)
+        && isValidCoupon(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedOrderId', 'assignedToUid', 'valueUsd', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(couponId);
+    }
+  }
+}

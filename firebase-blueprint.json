@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public storefront pricing and USDT TRC20 receiving wallet configuration.",
+      "type": "object",
+      "properties": {
+        "trc20Address": {
+          "type": "string",
+          "description": "Official USDT TRC20 receiving wallet address",
+          "minLength": 34,
+          "maxLength": 42,
+          "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$"
+        },
+        "couponValueUsd": {
+          "type": "number",
+          "description": "Face value of Fasset discount coupon in USD"
+        },
+        "salePriceUsd": {
+          "type": "number",
+          "description": "Discounted sale price in USDT"
+        },
+        "productTitle": {
+          "type": "string",
+          "description": "Storefront product title",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "estimatedDeliveryText": {
+          "type": "string",
+          "description": "Estimated coupon delivery timeframe",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Admin UID that updated the config",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "trc20Address",
+        "couponValueUsd",
+        "salePriceUsd",
+        "productTitle",
+        "estimatedDeliveryText",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer USDT TRC20 payment submission for Fasset promo code.",
+      "type": "object",
+      "properties": {
+        "buyerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderWallet": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 100
+        },
+        "txId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "expectedAmountUsdt": {
+          "type": "number"
+        },
+        "couponValueUsd": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "delivered", "rejected"]
+        },
+        "deliveredCodes": {
+          "type": "array"
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "buyerUid",
+        "buyerEmail",
+        "buyerName",
+        "senderWallet",
+        "txId",
+        "quantity",
+        "expectedAmountUsdt",
+        "couponValueUsd",
+        "status",
+        "deliveredCodes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time buyer notification box item for payment status and coupon code delivery.",
+      "type": "object",
+      "properties": {
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["order_submitted", "coupon_delivered", "order_rejected"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "couponCodes": {
+          "type": "array"
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientUid",
+        "orderId",
+        "type",
+        "title",
+        "message",
+        "couponCodes",
+        "isRead",
+        "createdAt"
+      ]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Admin-managed pool of Fasset discount coupon codes.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "valueUsd": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "assigned"]
+        },
+        "assignedOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedToUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "valueUsd",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/store_config/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Public storefront configuration (TRC20 address, coupon value, sale price)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Additional store administrator UIDs."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer USDT TRC20 payment submissions."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Buyer Notification Box messages and delivered promo codes."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Private admin-only inventory of Fasset discount promo codes."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FassetVoucher",
+  "description": "Buy $8.99 Fasset discount coupon codes for $7.00 USDT (TRC20) with instant payment submission and live Notification Box delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
